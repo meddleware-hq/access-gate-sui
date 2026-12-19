@@ -78,7 +78,7 @@ package links against:
 [dependencies]
 # Pin the commit whose Published.toml records the publication you link against (sealed-storage-sui's
 # Move.toml shows the current one). See docs/audit/access-gate-sui-audit.md for the address history.
-access_gate = { git = "https://github.com/meddleware-org/access-gate-sui.git", rev = "<full commit SHA>" }
+access_gate = { git = "https://github.com/meddleware-hq/access-gate-sui.git", rev = "<full commit SHA>" }
 ```
 
 **Release = push a tag.** Move consumers resolve the git commit directly; a `v*` tag also runs the

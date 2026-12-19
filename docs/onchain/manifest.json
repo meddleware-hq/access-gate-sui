@@ -3,7 +3,7 @@
   "package": "@meddleware/access-gate-sui",
   "slug": "access-gate",
   "title": "Access Gate",
-  "repository": "https://github.com/meddleware-org/access-gate-sui",
+  "repository": "https://github.com/meddleware-hq/access-gate-sui",
   "pages": [
     { "file": "overview.md", "title": "On-chain overview", "sites": ["docs", "dev"] },
     { "file": "user-guide.md", "title": "Using passes and gates", "sites": ["docs"] },

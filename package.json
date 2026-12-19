@@ -6,13 +6,13 @@
   "author": "Meddleware <dev@meddleware.co.uk>",
   "license": "0BSD",
   "description": "Generic NFT access-gate primitive for Sui (Move source, canonical on-chain docs, and audit). Consumed by the docs./dev. sites at build time.",
-  "homepage": "https://github.com/meddleware-org/access-gate-sui#readme",
+  "homepage": "https://github.com/meddleware-hq/access-gate-sui#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/meddleware-org/access-gate-sui.git"
+    "url": "git+https://github.com/meddleware-hq/access-gate-sui.git"
   },
   "bugs": {
-    "url": "https://github.com/meddleware-org/access-gate-sui/issues"
+    "url": "https://github.com/meddleware-hq/access-gate-sui/issues"
   },
   "publishConfig": {
     "access": "public"

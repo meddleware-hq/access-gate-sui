@@ -106,6 +106,10 @@ separate `SUI_CONFIG_DIR`, a 2-of-2 multisig of two throwaway keys and these scr
 `E_WRONG_VERSION` = 13 on `purchase`, the new one succeeded), then `make-immutable.sh` and the two signatures
 (`UpgradeCap` gone). The audit (OQ21, C.2, S4) has the digests.
 
+The launch shape (two keys, weights `1 1`, threshold 1) was rehearsed on testnet on 2026-12-20 on a scratch publication with throwaway keys: a lost signer, rotation to a new multisig by the
+survivor alone, the recovery key acting alone, and the `UpgradeCap` burn through the multisig. The digests and the working command recipe are in the workspace's
+`docs/operations/CUSTODY_REHEARSAL.md`.
+
 ## Current state
 
 `deployments.json` is the record for each network. Mainnet has not been published yet.

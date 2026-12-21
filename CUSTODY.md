@@ -8,36 +8,43 @@ mainnet), are dry runs by default, and ask for a typed confirmation before anyth
 
 | Object | Created by | Controls | Long-term holder |
 | --- | --- | --- | --- |
-| `UpgradeCap` | publish | replacing the package code | the multisig, until it burns the cap on the planned date |
-| `PlatformAdminCap` | `init` | treasury address, commission, minimum price, free-gate fee, `migrate` | the multisig, permanently |
-| `Publisher` | `init` | proves the package owns its types (Display creation, future registry calls) | the multisig, permanently |
-| `DisplayCap<AccessNFT>`, `DisplayCap<SoulboundAccessNFT>` | `scripts/create-displays.sh`, right after the publish (Display V2; the `Display` objects are shared) | how wallets render passes | the multisig, permanently |
+| `UpgradeCap` | publish | replacing the package code | the capability holder, until it burns the cap on the planned date |
+| `PlatformAdminCap` | `init` | treasury address, commission, minimum price, free-gate fee, `migrate` | the capability holder, permanently |
+| `Publisher` | `init` | proves the package owns its types (Display creation, future registry calls) | the capability holder, permanently |
+| `DisplayCap<AccessNFT>`, `DisplayCap<SoulboundAccessNFT>` | `scripts/create-displays.sh`, right after the publish (Display V2; the `Display` objects are shared) | how wallets render passes | the capability holder, permanently |
 
 A gate's `AdminCap` belongs to that gate's owner, not to the platform, and is outside this process.
+
+## The capability holder
+
+For the time being the capability holder is one Ledger account: one holder, no multisig (decided 2026-12-21, D201). The two-key multisig described under "The multisig" below is the fallback if the Ledger cannot sign, and a multisig with a second signer is a later, optional shape. The shape is stated once in the workspace's `docs/operations/KEY_CUSTODY.md` section 0; the mainnet commands are in its `docs/operations/MAINNET_PUBLISH.md`. Nothing has been run on mainnet, and signing from the Ledger is unverified until the workspace's Ledger gate (`docs/operations/LEDGER_GATE.md`) has run.
 
 ## Release lifecycle (every full release)
 
 1. **Publish** from the deploy key: `scripts/publish.sh <network>`. The deploy key holds every object
    above. `deployments.json` records `custody.upgradeCapOwner` as the deploy key.
-2. **Transfer** to the multisig:
+2. **Transfer** to the capability holder. `transfer-platform-authority.sh` accepts only a multisig recipient (it requires `MULTISIG_PKS`, `MULTISIG_WEIGHTS` and `MULTISIG_THRESHOLD` and refuses any other address), so for the single Ledger the hand-over is one `sui client ptb --transfer-objects` transaction signed by the deploy key (workspace `docs/operations/MAINNET_PUBLISH.md` step 3). That path has no on-chain checks in the script: read each object before (exact type, this package, owned by the deploy key) and after (owner is the capability holder), then record the holder in `deployments.json` `custody.multisigAddress` (the field keeps its old name) and `custody.upgradeCapOwner`.
+   For the fallback multisig:
    `MULTISIG_PKS="<pks>" MULTISIG_WEIGHTS="<weights>" MULTISIG_THRESHOLD=<n> DRY_RUN=0 NETWORK=<network> MULTISIG_ADDRESS=0x… bash scripts/transfer-platform-authority.sh --include-upgrade-cap` (the script re-derives the address from the recorded keys, weights and threshold and refuses on a mismatch).
    Each object is re-read on-chain (exact type, this package, owned by the deploy key) before it is
    sent. `deployments.json` then records the multisig as `custody.multisigAddress` and
    `custody.upgradeCapOwner`.
 3. **Set the burn date.** Write `custody.plannedBurnDate` (`YYYY-MM-DD`) in `deployments.json` and
    commit it. The date ends the verification window.
-4. **Launch and verify.** Point consumers at the new package. While the multisig holds the
+4. **Launch and verify.** Point consumers at the new package. While the capability holder holds the
    UpgradeCap, a defect found in this window can be fixed with an upgrade; version gating
    (`PlatformConfig.version`, `migrate`) retires the faulty version for every caller at once.
 5. **Burn** on the planned date: `NETWORK=<network> DRY_RUN=0 bash scripts/make-immutable.sh` writes
-   the unsigned `0x2::package::make_immutable` transaction with the multisig as sender and prints the
-   signing steps (below). After execution, `custody.upgradeCapOwner` becomes `null` and
+   the unsigned `0x2::package::make_immutable` transaction with the owner of the `UpgradeCap` as sender and prints the
+   signing steps (below, which are the multisig's; for the single Ledger skip the combine step and pass the Ledger's signature to `execute-signed-tx`). After execution, `custody.upgradeCapOwner` becomes `null` and
    `custody.burnedAt` the date.
 
 `publish.sh --make-immutable` burns the cap straight after publishing. It is for publishes that are
 never meant to be upgraded, such as a throwaway test package, and is not part of a full release.
 
 ## The multisig
+
+The fallback shape, and the later shape if a second signer joins; not the launch shape (see "The capability holder" above).
 
 Create the address once from its members' public keys (`sui keytool list`, field
 `publicBase64Key`):
@@ -47,7 +54,7 @@ MULTISIG_PKS="<pk1> <pk2>" MULTISIG_WEIGHTS="1 1" MULTISIG_THRESHOLD=1 bash scri
 ```
 
 Keep the exact keys, weights and threshold with the address: every signature combination needs them.
-While the maintainer is the only signer, a 1-of-1 multisig of the maintainer's key is enough. To add
+A multisig whose keys all belong to one person adds no protection against theft (in the `1 1`, threshold 1 shape either key alone signs); it is the fallback only. To add
 signers later, create a new multisig and transfer the objects to it from the old one (a multisig-signed
 transfer, using the steps below).
 
@@ -55,7 +62,7 @@ The multisig address pays gas for its own transactions, so it must hold a little
 
 ## Signing a transaction as the multisig
 
-Any action by an object the multisig owns — the burn, `migrate`, `set_commission_bps`, a transfer —
+The fallback and later multisig shapes. For the single Ledger the four moves are: build the unsigned transaction, read it, have the Ledger sign it, execute it (workspace `docs/operations/MAINNET_PUBLISH.md`, "Signing as the capability holder"). Any action by an object the multisig owns — the burn, `migrate`, `set_commission_bps`, a transfer —
 uses the same steps. `make-immutable.sh` does step 1 for the burn.
 
 1. Build the transaction unsigned, with the multisig as sender:
@@ -75,8 +82,8 @@ Signers can work on separate machines: only `tx.b64` and the signatures travel b
 
 1. Bump `VERSION` in `sources/access_gate.move` and make the code change (struct layouts cannot
    change in an upgrade).
-2. Build the upgrade transaction with the multisig as sender
-   (`sui client upgrade --upgrade-capability <cap> --sender <multisig> --serialize-unsigned-transaction`)
+2. Build the upgrade transaction with the capability holder as sender (the multisig address in the fallback)
+   (`sui client upgrade --upgrade-capability <cap> --sender <holder> --serialize-unsigned-transaction`)
    and sign it as above.
    `sui client upgrade` reads the network's protocol configuration: a CLI older than the network's
    protocol version stops with `protocol version N is newer than the maximum version M supported by this
@@ -84,7 +91,7 @@ Signers can work on separate machines: only `tx.b64` and the signatures travel b
    toolchain that published). The serialised upgrade is not recorded anywhere by the CLI, so after executing it
    set `published-at` and `version` in `Published.toml` to the new package id and version
    (`original-id` and `upgrade-capability` stay).
-3. Call `migrate(&PlatformAdminCap, &mut PlatformConfig)` from the multisig. Every older version now
+3. Call `migrate(&PlatformAdminCap, &mut PlatformConfig)` from the capability holder. Every older version now
    aborts with `E_WRONG_VERSION` on any gated call.
 4. Release the npm package and update consumers to the new `published-at`.
 
@@ -106,9 +113,9 @@ separate `SUI_CONFIG_DIR`, a 2-of-2 multisig of two throwaway keys and these scr
 `E_WRONG_VERSION` = 13 on `purchase`, the new one succeeded), then `make-immutable.sh` and the two signatures
 (`UpgradeCap` gone). The audit (OQ21, C.2, S4) has the digests.
 
-The launch shape (two keys, weights `1 1`, threshold 1) was rehearsed on testnet on 2026-12-20 on a scratch publication with throwaway keys: a lost signer, rotation to a new multisig by the
+The fallback shape (two keys, weights `1 1`, threshold 1; the launch shape until 2026-12-20) was rehearsed on testnet on 2026-12-20 on a scratch publication with throwaway keys: a lost signer, rotation to a new multisig by the
 survivor alone, the recovery key acting alone, and the `UpgradeCap` burn through the multisig. The digests and the working command recipe are in the workspace's
-`docs/operations/CUSTODY_REHEARSAL.md`.
+`docs/operations/CUSTODY_REHEARSAL.md`. The single-Ledger shape has not been rehearsed: the workspace's Ledger gate has not been run.
 
 ## Current state
 

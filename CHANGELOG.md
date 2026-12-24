@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- CI: the Sui CLI is pinned to 1.86.1 (testnet-v1.86.1, binary checksum `2eff15ea…`), the release both networks run since 2026-12-16 (protocol 147); 1.85.2 refused to serialise an upgrade there (workspace FU-0331).
 - `publish.sh --create-gate` refuses, before anything is signed, a gate policy the contract rejects: a pause that blocks access or decryption without `GATE_FREEZE_REQUIRES_UNPAUSED=true` (`E_POLICY_COMBINATION`), and a policy flag that is not true or false; the mainnet relay-gate command had the first (workspace FU-0368).
 - CI: the green-CI read is pinned to the web-foundation commit that refuses a tag on a commit that is not on main, even when the CI fallback would pass (workspace FU-0361).
 - CI: a release reads the green CI result instead of running CI again.

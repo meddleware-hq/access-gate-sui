@@ -35,7 +35,8 @@
 #   GATE_FREEZE_REQUIRES_UNPAUSED / GATE_LOCK_COMMISSION_ON_FREEZE /
 #   GATE_PAUSE_BLOCKS_DECRYPTION / GATE_PAUSE_BLOCKS_ACCESS
 #                          default false    (immutable GatePolicy flags; mainnet requires GATE_PAUSE_BLOCKS_ACCESS to be set
-#                                            explicitly: the relay gate is created with true)
+#                                            explicitly: the relay gate is created with true; a pause that blocks access or
+#                                            decryption needs GATE_FREEZE_REQUIRES_UNPAUSED=true, refused before signing)
 #   GAS_BUDGET             default 3000000000 (a ceiling, not the cost: the publish used about 1 SUI of storage on Sui 1.85 and 0.2 and 1 SUI both ran out)
 #
 # Safety (preflight, before anything is signed):
@@ -158,6 +159,21 @@ if [ "$NETWORK" = "mainnet" ] && [ -n "$CREATE_GATE" ]; then
         true|false) ;;
         *) log "ERROR: mainnet --create-gate requires GATE_PAUSE_BLOCKS_ACCESS=true|false explicitly (the relay gate is created with true, audit F45)."; exit 1 ;;
     esac
+fi
+# The policy the contract accepts (GatePolicy, CLAUDE.md invariant 7), on every network: a pause that blocks access or decryption needs
+# freeze_requires_unpaused, or new_gate_policy aborts with E_POLICY_COMBINATION (15) after the package is published. Checked here, before
+# anything is signed (workspace FU-0368: the mainnet command once set GATE_PAUSE_BLOCKS_ACCESS=true alone).
+if [ -n "$CREATE_GATE" ]; then
+    for flag in GATE_FREEZE_REQUIRES_UNPAUSED GATE_LOCK_COMMISSION_ON_FREEZE GATE_PAUSE_BLOCKS_DECRYPTION GATE_PAUSE_BLOCKS_ACCESS; do
+        case "${!flag:-false}" in
+            true|false) ;;
+            *) log "ERROR: ${flag} must be true or false."; exit 1 ;;
+        esac
+    done
+    if [ "${GATE_FREEZE_REQUIRES_UNPAUSED:-false}" != true ] \
+        && { [ "${GATE_PAUSE_BLOCKS_ACCESS:-false}" = true ] || [ "${GATE_PAUSE_BLOCKS_DECRYPTION:-false}" = true ]; }; then
+        log "ERROR: a gate whose pause blocks access or decryption needs GATE_FREEZE_REQUIRES_UNPAUSED=true (E_POLICY_COMBINATION, 15)."; exit 1
+    fi
 fi
 # Enough gas for the budget, before anything is signed.
 BALANCE=$(sui client gas --json 2>/dev/null | jq -r '([.gasCoins[]?.mistBalance] | add // 0) + (.addressMistBalance // 0)')

@@ -66,7 +66,12 @@ expect "a malformed recipient is refused" 1 "0x-prefixed address" -- run GATE_PA
 expect "an unset pause flag is refused" 1 "GATE_PAUSE_BLOCKS_ACCESS=true|false explicitly" -- run GATE_PAYMENT_RECIPIENT="$MS"
 expect "a non-boolean pause flag is refused" 1 "GATE_PAUSE_BLOCKS_ACCESS=true|false explicitly" -- run GATE_PAYMENT_RECIPIENT="$MS" GATE_PAUSE_BLOCKS_ACCESS=yes
 # The positive case, then the two guards that come before them (confirmation and expected signer).
-expect "explicit values pass the guard and reach the gas check" 1 "less than GAS_BUDGET" -- run GATE_PAYMENT_RECIPIENT="$MS" GATE_PAUSE_BLOCKS_ACCESS=true
+expect "explicit values pass the guard and reach the gas check" 1 "less than GAS_BUDGET" -- run GATE_PAYMENT_RECIPIENT="$MS" GATE_PAUSE_BLOCKS_ACCESS=true GATE_FREEZE_REQUIRES_UNPAUSED=true
+# The policy combination the contract rejects (E_POLICY_COMBINATION) is refused before signing; a pause that blocks nothing needs no freeze flag.
+expect "a pause that blocks access without the freeze flag is refused" 1 "needs GATE_FREEZE_REQUIRES_UNPAUSED=true" -- run GATE_PAYMENT_RECIPIENT="$MS" GATE_PAUSE_BLOCKS_ACCESS=true
+expect "a pause that blocks decryption without the freeze flag is refused" 1 "needs GATE_FREEZE_REQUIRES_UNPAUSED=true" -- run GATE_PAYMENT_RECIPIENT="$MS" GATE_PAUSE_BLOCKS_ACCESS=false GATE_PAUSE_BLOCKS_DECRYPTION=true
+expect "a non-boolean policy flag is refused" 1 "GATE_FREEZE_REQUIRES_UNPAUSED must be true or false" -- run GATE_PAYMENT_RECIPIENT="$MS" GATE_PAUSE_BLOCKS_ACCESS=true GATE_FREEZE_REQUIRES_UNPAUSED=1
+expect "a pause that blocks nothing passes without the freeze flag" 1 "less than GAS_BUDGET" -- run GATE_PAYMENT_RECIPIENT="$MS" GATE_PAUSE_BLOCKS_ACCESS=false
 expect "mainnet without MAINNET_CONFIRM is skipped" 78 "re-run with MAINNET_CONFIRM=1" -- env -i PATH="$D/bin:$PATH" HOME="$WORK" EXPECTED_SIGNER="$SIGNER" bash "$D/scripts/publish.sh" mainnet --create-gate
 expect "mainnet without EXPECTED_SIGNER is refused" 1 "requires EXPECTED_SIGNER" -- env -i PATH="$D/bin:$PATH" HOME="$WORK" MAINNET_CONFIRM=1 bash "$D/scripts/publish.sh" mainnet --create-gate
 # Without --create-gate the gate variables are irrelevant: the run reaches the gas check.

@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `publish.sh --create-gate` refuses, before anything is signed, a gate policy the contract rejects: a pause that blocks access or decryption without `GATE_FREEZE_REQUIRES_UNPAUSED=true` (`E_POLICY_COMBINATION`), and a policy flag that is not true or false; the mainnet relay-gate command had the first (workspace FU-0368).
 - CI: the green-CI read is pinned to the web-foundation commit that refuses a tag on a commit that is not on main, even when the CI fallback would pass (workspace FU-0361).
 - CI: a release reads the green CI result instead of running CI again.
 
